@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### @igojs/server
+
+- **Changed**: the trace id comes back in the `trace` metric of the `Server-Timing` response header (`trace;desc=00-<trace-id>-<span-id>-<flags>`), replacing `traceresponse`. That header was never published: it lived in the W3C Trace Context Level 2 editor's drafts, and was [replaced by this metric](https://github.com/w3c/trace-context/pull/560) in October 2025. A front end reading `traceresponse` must be updated; `Server-Timing` is readable cross-origin through `PerformanceServerTiming`, without `Access-Control-Expose-Headers`. See [Trace id](https://igocreate.github.io/igo/server/logging#trace-id).
+- **Added**: the `random-trace-id` flag of an inbound `traceparent` is carried over when the trace is continued, as the spec requires. The `sampled` flag is not: the recording decision stays the server's.
+- **Fixed**: the response header is appended, not replaced — an application reporting its own `Server-Timing` metrics keeps them.
+
 ## 6.6.1 - 2026-11-12
 
 ### @igojs/server

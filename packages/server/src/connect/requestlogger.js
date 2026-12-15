@@ -26,25 +26,31 @@ const activeSpanContext = () => {
 
 const activeTraceId = () => activeSpanContext()?.traceId ?? null;
 
-// The way back, as W3C Trace Context Level 2 defines it: the trace id, the
-// server span id a browser can attach its own span to, and whether the server
-// recorded the trace. Without a SDK igo minted the trace id itself, so it mints
-// the span id the same way and reports the trace as not recorded.
-const traceresponse = (traceId) => {
+// The way back, as the `trace` Server-Timing metric of W3C Trace Context
+// defines it: the trace id, the server span id a browser can attach its own
+// span to, and the flags. Without a SDK igo minted the trace id itself, so it
+// mints the span id the same way and reports the trace as not recorded.
+//
+// The random-trace-id flag is not ours to decide when the id comes from an
+// inbound traceparent: the spec requires carrying the inbound value over.
+const RANDOM_TRACE_ID = 0b10;
+
+const serverTiming = (traceId, inboundFlags) => {
   const span  = activeSpanContext();
   const id    = span?.spanId ?? randomBytes(8).toString('hex');
-  const flags = (span?.traceFlags ?? 0).toString(16).padStart(2, '0');
-  return `00-${traceId}-${id}-${flags}`;
+  const flags = (span?.traceFlags ?? 0) | (inboundFlags & RANDOM_TRACE_ID);
+  const desc  = `00-${traceId}-${id}-${flags.toString(16).padStart(2, '0')}`;
+  return `trace;desc=${desc}`;
 };
 
 // The version is not pinned to `00`: the spec asks to accept an unknown
 // version whose remainder is well formed.
-const TRACEPARENT = /^[0-9a-f]{2}-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}$/;
+const TRACEPARENT = /^[0-9a-f]{2}-([0-9a-f]{32})-[0-9a-f]{16}-([0-9a-f]{2})$/;
 
 // An inbound traceparent no SDK will read — an instrumented caller, an igo
 // service that is not. Validated: it comes from the client, and can be
 // malformed, duplicated (an array, then) or an attempt at injecting into logs.
-const traceIdFromHeader = (value) => {
+const traceparentFromHeader = (value) => {
   if (typeof value !== 'string') {
     return null;
   }
@@ -53,7 +59,10 @@ const traceIdFromHeader = (value) => {
     return null;
   }
   // all zeroes is what the spec calls an invalid id
-  return /^0+$/.test(match[1]) ? null : match[1];
+  if (/^0+$/.test(match[1])) {
+    return null;
+  }
+  return { traceId: match[1], flags: parseInt(match[2], 16) };
 };
 
 const failureContext = (req, res) => {
@@ -98,19 +107,36 @@ const captureResponseBody = (res) => {
 // it, the lines of an instrumented job would carry no trace_id.
 logger.provideTraceId(() => storage.getStore()?.traceId ?? activeTraceId());
 
+// Mock responses in tests are plain objects, and res.append only exists on a
+// real express response.
+const appendServerTiming = (res, metric) => {
+  if (typeof res.append === 'function') {
+    res.append('Server-Timing', metric);
+  } else {
+    res.setHeader('server-timing', metric);
+  }
+};
+
 // One line per request, carrying the id every log of that request is stamped
 // with. Mounted by igo before the routes.
 module.exports = (req, res, next) => {
   // The active span first: a SDK has already reconciled the inbound header, and
   // reversing the two could keep an id diverging from the trace recorded.
+  const inbound = traceparentFromHeader(req.headers?.traceparent);
   const traceId = activeTraceId()
-    || traceIdFromHeader(req.headers?.traceparent)
+    || inbound?.traceId
     || randomBytes(16).toString('hex');
   const start   = process.hrtime.bigint();
 
   req.traceId = traceId;
 
-  res.setHeader('traceresponse', traceresponse(traceId));
+  // Only a trace continued from the inbound header carries its flags over: a
+  // span of our own, or an id we minted, answers for its own randomness.
+  const inboundFlags = inbound && traceId === inbound.traceId ? inbound.flags : 0;
+
+  // Server-Timing is a shared header: an application may already be reporting
+  // its own metrics, and the middleware appends rather than replaces.
+  appendServerTiming(res, serverTiming(traceId, inboundFlags));
 
   captureResponseBody(res);
 

@@ -42,6 +42,9 @@ class StackContextManager {
 
 const SPAN = { traceId: '0af7651916cd43dd8448eb211c80319c', spanId: 'b7ad6b7169203331', traceFlags: 1 };
 
+// The metric value the middleware settled on, without its `trace;desc=` prefix.
+const desc = (sent) => sent['server-timing'].replace('trace;desc=', '');
+
 // Runs fn with a span carrying SPAN active, the way a registered SDK would.
 const withActiveSpan = (fn) => {
   otel.context.setGlobalContextManager(new StackContextManager());
@@ -158,11 +161,11 @@ describe('trace context', function() {
     assert.strictEqual(traceId, SPAN.traceId);
   });
 
-  // traceresponse is the way back defined by Trace Context Level 2: it carries
-  // the server span id, which is what lets a browser attach its span to it.
-  it('should send traceresponse with the active span when instrumented', () => {
+  // The trace Server-Timing metric is the way back: it carries the server span
+  // id, which is what lets a browser attach its own span to it.
+  it('should send the trace metric with the active span when instrumented', () => {
     const { sent } = withActiveSpan(() => run());
-    assert.strictEqual(sent.traceresponse, `00-${SPAN.traceId}-${SPAN.spanId}-01`);
+    assert.strictEqual(sent['server-timing'], `trace;desc=00-${SPAN.traceId}-${SPAN.spanId}-01`);
   });
 
   it('should stamp every log emitted during the request with its trace id', () => {
@@ -192,10 +195,33 @@ describe('trace context', function() {
 
   // igo minted the trace id, so it mints the span id too, and says the trace
   // was not recorded: the client still gets the id support will look for.
-  it('should send traceresponse with a generated span id when not instrumented', () => {
+  it('should send the trace metric with a generated span id when not instrumented', () => {
     const { traceId, sent } = run();
-    assert.strictEqual(sent.traceresponse, `00-${traceId}-${sent.traceresponse.slice(36, 52)}-00`);
-    assert.match(sent.traceresponse.slice(36, 52), /^[0-9a-f]{16}$/);
+    const spanId = desc(sent).split('-')[2];
+    assert.strictEqual(desc(sent), `00-${traceId}-${spanId}-00`);
+    assert.match(spanId, /^[0-9a-f]{16}$/);
+  });
+
+  // The spec requires the inbound randomness to be carried over when the trace
+  // is continued, and it is the only flag we take from the caller.
+  it('should carry the random-trace-id flag of a continued trace over', () => {
+    const { sent } = run({ traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-03' });
+    assert.strictEqual(desc(sent), `00-4bf92f3577b34da6a3ce929d0e0e4736-${desc(sent).split('-')[2]}-02`);
+  });
+
+  // Sampling is the server's own decision: an untrusted caller does not get to
+  // claim the trace was recorded.
+  it('should not carry the sampled flag of an inbound traceparent over', () => {
+    const { sent } = run({ traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01' });
+    assert.strictEqual(desc(sent).slice(-2), '00');
+  });
+
+  // A trace that is not the inbound one answers for its own randomness.
+  it('should not carry inbound flags over when the active span wins', () => {
+    const { sent } = withActiveSpan(() => run({
+      traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-03',
+    }));
+    assert.strictEqual(desc(sent).slice(-2), '01');
   });
 
 });

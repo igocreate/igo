@@ -26,13 +26,15 @@ export class ApiError extends Error {
   }
 }
 
-const TRACERESPONSE = /^[0-9a-f]{2}-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}$/;
+// La métrique `trace` de Server-Timing, telle que W3C Trace Context la définit
+// pour le retour. L'en-tête peut porter d'autres métriques, et le nom est
+// insensible à la casse. Faro ne l'exploite pas, on le lit donc à la main :
+// seul le trace-id sert au support.
+const TRACE_METRIC = /(?:^|,)\s*trace\s*;\s*desc="?[0-9a-f]{2}-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}"?/i;
 
-// W3C Trace Context Level 2 définit `traceresponse` pour le retour. Faro ne
-// l'exploite pas, on le lit donc à la main : seul le trace-id sert au support.
 const traceIdFromResponse = (response: Response) => {
-  const header = response.headers.get('traceresponse');
-  return (header && TRACERESPONSE.exec(header)?.[1]) || undefined;
+  const header = response.headers.get('server-timing');
+  return (header && TRACE_METRIC.exec(header)?.[1]) || undefined;
 };
 
 // URL relatives à dessein : le même build tourne alors sur tous les

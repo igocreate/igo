@@ -198,8 +198,8 @@ Each request has one identity, the W3C Trace Context trace id, exposed three
 ways:
 
 - **`req.traceId`** in a handler,
-- **`traceresponse`** on the response — `00-<trace-id>-<span-id>-<flags>`, the
-  way back that Trace Context Level 2 defines,
+- **`Server-Timing: trace;desc=…`** on the response —
+  `00-<trace-id>-<span-id>-<flags>`, the way back that Trace Context defines,
 - **`trace_id`** on every log emitted during that request — including your own
   `logger.info()` calls, with nothing to pass along.
 
@@ -212,7 +212,9 @@ exports.create = async (req, res) => {
 
 That is what lets the lines of one request be pulled together, and a client
 report be matched with what the server did: a front end can read
-`traceresponse` and show the id next to the error.
+the `trace` metric of `Server-Timing` and show the id next to the error. The
+header is appended, not replaced: an application reporting its own metrics
+keeps them.
 
 An inbound `traceparent` is **reused** rather than replaced, so a request keeps
 one identity across a proxy or between services. The header is validated first:
