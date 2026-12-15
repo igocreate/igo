@@ -8,6 +8,7 @@
 - **Added**: the `random-trace-id` flag of an inbound `traceparent` is carried over when the trace is continued, as the spec requires. The `sampled` flag is not: the recording decision stays the server's.
 - **Fixed**: the response header is appended, not replaced — an application reporting its own `Server-Timing` metrics keeps them.
 - **Changed**: `mjml` is an optional peer dependency, loaded on the first `.mjml` template rather than at startup: it weighed 4.6 MB over 31 packages, installed for every project whether it sent MJML emails or not. A project with `.mjml` templates adds `npm install mjml`; `.dust` emails are unaffected. See [Mailer](https://igocreate.github.io/igo/server/mailer#mjml-templates).
+- **Changed**: dependencies at their latest minor version, the skeletons' too. The OpenTelemetry packages are left as they are: they move in lockstep, and the current `sdk-node` would pull `resources` and `sdk-metrics` 3.x. `i18next` 27 and `nodemailer` are left for their own change.
 
 ## 6.6.1 - 2026-11-12
 
