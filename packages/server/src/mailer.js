@@ -1,6 +1,5 @@
 const i18next     = require('i18next');
 const nodemailer  = require('nodemailer');
-const mjml2html   = require('mjml');
 const fs          = require('fs');
 const path        = require('path');
 
@@ -13,6 +12,22 @@ const options     = {};
 
 // Generate default subject key
 const DEFAULT_SUBJECT = (email) => `emails.${email}.subject`;
+
+// Optional: only a project with .mjml templates needs the compiler, which is
+// the heaviest dependency of the package. Required where it is used so that
+// installing it is the project's choice.
+const loadMjml = () => {
+  try {
+    return require('mjml');
+  } catch (err) {
+    // a MODULE_NOT_FOUND thrown from inside mjml is a broken install, not a
+    // missing one, and must not be reported as the latter
+    if (err.code === 'MODULE_NOT_FOUND' && /'mjml'/.test(err.message)) {
+      throw new Error('mailer: an .mjml template needs the mjml package — npm install mjml', { cause: err });
+    }
+    throw err;
+  }
+};
 
 // Resolve default template path
 const DEFAULT_TEMPLATE = (templateName) => {
@@ -46,7 +61,7 @@ const getHtml = async (templateName, data) => {
   }
 
   if (template.endsWith('.mjml')) {
-    const result = await mjml2html(html, {
+    const result = await loadMjml()(html, {
       filePath: path.join(config.projectRoot, 'views/emails/')
     });
     html = result.html;

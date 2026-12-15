@@ -57,6 +57,14 @@ views/emails/
 
 ### MJML Templates
 
+MJML is an **optional peer dependency**: a project sending `.mjml` emails
+installs it itself, and one that does not is spared the heaviest dependency of
+the package.
+
+```bash
+npm install mjml
+```
+
 [MJML](https://mjml.io/) templates are automatically compiled to responsive HTML:
 
 ```xml
