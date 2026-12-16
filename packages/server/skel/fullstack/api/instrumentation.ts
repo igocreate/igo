@@ -33,8 +33,7 @@ import { version } from './package.json';
 process.env.OTEL_NODE_RESOURCE_DETECTORS ??= 'env';
 
 const sdk = new NodeSDK({
-  // OTel 2.x n'expose plus de classe Resource : les attributs passent par
-  // resourceFromAttributes.
+  // Pas de classe Resource : les attributs passent par resourceFromAttributes.
   resource: resourceFromAttributes({
     [ATTR_SERVICE_NAME]: process.env.OTEL_SERVICE_NAME || '{project.name}-api',
     [ATTR_SERVICE_VERSION]: process.env.APP_VERSION || version,
@@ -46,12 +45,14 @@ const sdk = new NodeSDK({
     'deployment.environment.name': process.env.ENVIRONMENT || process.env.NODE_ENV || 'dev',
   }),
   traceExporter: new OTLPTraceExporter(),
-  metricReader: new PeriodicExportingMetricReader({
-    exporter: new OTLPMetricExporter(),
-    // Grafana Cloud facture au point par minute et par série, un seul inclus :
-    // toutes les 15 s, chaque série coûterait quatre fois.
-    exportIntervalMillis: 60_000,
-  }),
+  metricReaders: [
+    new PeriodicExportingMetricReader({
+      exporter: new OTLPMetricExporter(),
+      // Grafana Cloud facture au point par minute et par série, un seul inclus :
+      // toutes les 15 s, chaque série coûterait quatre fois.
+      exportIntervalMillis: 60_000,
+    }),
+  ],
   // Pas d'exporteur de logs : igo écrit déjà du JSON structuré sur la sortie
   // standard, que le collecteur lit. Les pousser aussi en OTLP les dupliquerait.
   instrumentations: [

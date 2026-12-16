@@ -9,7 +9,7 @@
 #   docker build -f api/Dockerfile -t {project.name}-api .
 
 # Seule déclaration de Node ici, à aligner avec .nvmrc.
-ARG NODE_IMAGE=node:24-trixie-slim
+ARG NODE_IMAGE=node:26-trixie-slim
 
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app

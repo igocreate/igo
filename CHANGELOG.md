@@ -8,7 +8,14 @@
 - **Added**: the `random-trace-id` flag of an inbound `traceparent` is carried over when the trace is continued, as the spec requires. The `sampled` flag is not: the recording decision stays the server's.
 - **Fixed**: the response header is appended, not replaced — an application reporting its own `Server-Timing` metrics keeps them.
 - **Changed**: `mjml` is an optional peer dependency, loaded on the first `.mjml` template rather than at startup: it weighed 4.6 MB over 31 packages, installed for every project whether it sent MJML emails or not. A project with `.mjml` templates adds `npm install mjml`; `.dust` emails are unaffected. See [Mailer](https://igocreate.github.io/igo/server/mailer#mjml-templates).
-- **Changed**: dependencies at their latest minor version, the skeletons' too. The OpenTelemetry packages are left as they are: they move in lockstep, and the current `sdk-node` would pull `resources` and `sdk-metrics` 3.x. `i18next` 27 and `nodemailer` are left for their own change.
+- **Changed**: dependencies at their latest minor version. `i18next` 27 and `nodemailer` are left for their own change.
+
+### Skeletons
+
+- **Changed**: the `fullstack` skeleton targets Node 26, the active LTS since October 2026; Node 24 entered maintenance that same month. `.nvmrc`, both Dockerfiles and the three `engines` move together, and `@types/node` follows the runtime.
+- **Changed**: its OpenTelemetry block moves to the 3.x line. `metricReader` becomes `metricReaders`, which takes an array. Verified against a running API: `http.route` still carries the route pattern on spans *and* on `http.server.request.duration`, so latency per route stays computable, and the Express, mysql2 and redis instrumentations are unchanged.
+- **Changed**: `msw` 3 in its front end, where `onUnhandledRequest` becomes `onUnhandledFrame` — the option now covers WebSocket frames as well as requests. Also `@hookform/resolvers` 7, `jsdom` 31 and `@testing-library/jest-dom` 8, none of which needed a change.
+- **Note**: `pnpm install` warns that Faro's OpenTelemetry 2.x packages want `@opentelemetry/api` below 1.10, while the 3.x line requires 1.10. Only one version is resolved, since that package holds global state, and it is 1.10 — verified harmless: Faro initializes, its tracing instrumentation loads, and a span comes back with a valid trace id. The warning clears when Faro moves to the 3.x line.
 
 ## 6.6.1 - 2026-11-12
 

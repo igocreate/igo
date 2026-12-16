@@ -6,7 +6,7 @@ import { server } from './msw-server';
 
 // MSW intercepte au niveau du réseau, donc le vrai apiClient tourne sans
 // modification : remplacer l'enveloppe HTTP ne casse pas ces tests.
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   server.resetHandlers();
   cleanup();

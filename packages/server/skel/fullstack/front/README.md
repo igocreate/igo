@@ -1,6 +1,6 @@
 # {project.name} — front
 
-SPA React consommant l'API JSON d'igo. Vite, TypeScript, Node 24.
+SPA React consommant l'API JSON d'igo. Vite, TypeScript, Node 26.
 
 ## Commandes
 

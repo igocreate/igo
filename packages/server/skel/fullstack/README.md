@@ -1,7 +1,7 @@
 # {project.name}
 
 API JSON [igo](https://github.com/igocreate/igo) et SPA React, dans un seul
-dépôt. TypeScript, Node 24, pnpm.
+dépôt. TypeScript, Node 26, pnpm.
 
 ## Démarrer
 

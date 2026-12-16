@@ -1,6 +1,6 @@
 # {project.name} — api
 
-API JSON sur [igo](https://github.com/igocreate/igo). TypeScript, Node 24.
+API JSON sur [igo](https://github.com/igocreate/igo). TypeScript, Node 26.
 
 ## Commandes
 
